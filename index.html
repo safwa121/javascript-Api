@@ -1,0 +1,212 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Weather App</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      background: url("https://images.unsplash.com/photo-1501973801540-537f08ccae7b") no-repeat center center/cover;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: rgba(0,0,0,0.5);
+      color: white;
+      padding: 15px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { font-size: 24px; }
+    header nav a {
+      color: white; margin-left: 15px; text-decoration: none;
+    }
+    header nav a:hover { text-decoration: underline; }
+
+    .search {
+      text-align: center;
+      margin: 40px 0;
+    }
+    .search input {
+      padding: 10px;
+      font-size: 16px;
+      width: 250px;
+      border-radius: 20px;
+      border: none;
+      outline: none;
+    }
+    .search button {
+      padding: 10px 15px;
+      margin-left: 10px;
+      border: none;
+      border-radius: 50%;
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+    }
+    .search button:hover { background: #0056b3; }
+
+    .container {
+      max-width: 1000px;
+      margin: auto;
+      color: #333;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.9);
+      border-radius: 15px;
+      padding: 20px;
+      margin: 20px auto;
+      text-align: center;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+    }
+
+    .forecast {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 15px;
+    }
+    .day {
+      flex: 1 1 150px;
+      background: rgba(255,255,255,0.85);
+      padding: 15px;
+      border-radius: 10px;
+      text-align: center;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+
+    .history {
+      text-align: center;
+      margin: 20px 0;
+    }
+    .history button {
+      margin: 5px;
+      padding: 7px 12px;
+      border: none;
+      border-radius: 20px;
+      background: #6c757d;
+      color: white;
+      cursor: pointer;
+    }
+    .history button:hover { background: #343a40; }
+
+    footer {
+      margin-top: auto;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      text-align: center;
+      padding: 15px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Weather App</h1>
+    <nav>
+      <a href="#">Home</a>
+      <a href="#">About</a>
+    </nav>
+  </header>
+
+  <div class="search">
+    <input id="cityInput" placeholder="Enter city name">
+    <button onclick="getWeather()">🔍</button>
+  </div>
+
+  <div class="container">
+    <div id="result"></div>
+    <div class="history" id="history"></div>
+  </div>
+
+  <footer>
+    <p>© 2025 Weather App | Made with ❤️</p>
+  </footer>
+
+<script>
+const API_KEY = "f6893a623d50b5171f5c56b0b6ebb7f3";
+
+async function getWeather(cityName) {
+  const city = cityName || document.getElementById("cityInput").value.trim();
+  if (!city) return;
+
+  document.getElementById("result").innerHTML = "<p style='color:white;text-align:center'>Loading...</p>";
+
+  try {
+    // الطقس الحالي
+    const res1 = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}&units=metric`);
+    if (!res1.ok) throw new Error("City not found");
+    const current = await res1.json();
+
+    // التوقعات
+    const res2 = await fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${API_KEY}&units=metric`);
+    const forecast = await res2.json();
+
+    let html = `
+      <div class="card">
+        <h2>${current.name}, ${current.sys.country}</h2>
+        <h3>${current.main.temp}°C</h3>
+        <p>${current.weather[0].description}</p>
+        <p>Humidity: ${current.main.humidity}% | Wind: ${current.wind.speed} m/s</p>
+      </div>
+      <h2 style="text-align:center;color:white;">5-Day Forecast</h2>
+      <div class="forecast">
+    `;
+
+    forecast.list.forEach(item => {
+      if (item.dt_txt.includes("12:00:00")) {
+        const date = new Date(item.dt_txt);
+        html += `
+          <div class="day">
+            <p><b>${date.toDateString()}</b></p>
+            <p>${item.main.temp} °C</p>
+            <p>${item.weather[0].description}</p>
+          </div>
+        `;
+      }
+    });
+
+    html += "</div>";
+    document.getElementById("result").innerHTML = html;
+
+    saveHistory(city);
+
+  } catch (err) {
+    document.getElementById("result").innerHTML = "<p style='color:red;text-align:center;'>⚠️ " + err.message + "</p>";
+  }
+}
+
+// حفظ history
+function saveHistory(city) {
+  let history = JSON.parse(localStorage.getItem("weatherHistory")) || [];
+  if (!history.includes(city)) {
+    history.push(city);
+    localStorage.setItem("weatherHistory", JSON.stringify(history));
+    renderHistory();
+  }
+}
+
+// عرض history
+function renderHistory() {
+  let history = JSON.parse(localStorage.getItem("weatherHistory")) || [];
+  const container = document.getElementById("history");
+  container.innerHTML = "<h3 style='color:white;'>Search History</h3>";
+  history.forEach(c => {
+    const btn = document.createElement("button");
+    btn.textContent = c;
+    btn.onclick = () => getWeather(c);
+    container.appendChild(btn);
+  });
+}
+
+renderHistory();
+</script>
+</body>
+</html>
+
